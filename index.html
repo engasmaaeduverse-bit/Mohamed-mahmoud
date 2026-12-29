@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SPOOKY CREW - Among Us Style</title>
+
+<!-- ==================== CSS (STYLING) ==================== -->
+<style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Courier New', monospace; color: #fff; }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+
+    #hud { position: fixed; top: 10px; left: 10px; pointer-events: none; z-index: 10; text-shadow: 0 0 5px #000; font-weight: bold; }
+    .stat { font-size: 16px; margin-bottom: 4px; color: #00ffcc; }
+
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; text-align: center; padding: 20px; }
+    .hidden { display: none !important; }
+
+    h1 { color: #ff3333; font-size: 28px; margin-bottom: 10px; text-shadow: 0 0 10px #ff0000; }
+    p { margin-bottom: 15px; font-size: 14px; color: #ccc; max-width: 500px; }
+
+    .btn { background: #222; color: #00ffcc; border: 2px solid #00ffcc; padding: 12px 24px; font-size: 16px; font-family: inherit; font-weight: bold; cursor: pointer; border-radius: 6px; margin: 5px; transition: 0.15s; }
+    .btn:hover { background: #00ffcc; color: #000; }
+
+    #shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 15px 0; width: 100%; max-width: 400px; }
+    .skin-card { background: #111; border: 2px solid #444; padding: 10px; border-radius: 8px; cursor: pointer; text-align: center; }
+    .skin-card.owned { border-color: #00ffcc; }
+    .skin-card.selected { background: #003322; border-color: #00ffcc; box-shadow: 0 0 10px #00ffcc; }
+    .skin-swatch { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 8px; }
+
+    #puzzle-modal { background: rgba(0,0,0,0.95); }
+    #puzzle-content { background: #111; border: 3px solid #ff3333; padding: 20px; border-radius: 12px; max-width: 450px; width: 95%; }
+    .wire-row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; padding: 10px; background: #222; border-radius: 6px; cursor: pointer; border-left: 8px solid #fff; }
+    .seq-btn { width: 55px; height: 55px; border-radius: 10px; border: none; font-size: 20px; font-weight: bold; cursor: pointer; margin: 5px; opacity: 0.4; transition: 0.1s; }
+    .seq-btn.lit { opacity: 1; box-shadow: 0 0 15px #fff; }
+    #keypad-display { font-size: 28px; letter-spacing: 6px; background: #000; padding: 12px; margin-bottom: 10px; border: 1px solid #444; min-height: 55px; text-align: center; }
+    .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .keypad-btn { padding: 15px; font-size: 20px; background: #333; color: #fff; border: 1px solid #555; cursor: pointer; border-radius: 6px; }
+    .keypad-btn:active { background: #555; }
+    .swipe-track { width: 100%; height: 60px; background: #222; border: 2px solid #555; border-radius: 8px; position: relative; overflow: hidden; margin: 15px 0; cursor: grab; }
+    .swipe-fill { height: 100%; width: 0%; background: #00ffcc; transition: width 0.1s; }
+    .swipe-card { position: absolute; top: 8px; left: 10px; width: 60px; height: 44px; background: #fff; border-radius: 4px; border: 2px solid #333; cursor: grab; }
+    .swipe-card.done { left: calc(100% - 70px); }
+
+    #jumpscare { position: fixed; inset: 0; z-index: 9999; background: #000; display: none; justify-content: center; align-items: center; }
+    #jumpscare svg { width: 80vmin; height: 80vmin; animation: jitter 0.08s infinite; }
+    @keyframes jitter { 0%{transform:translate(0,0) scale(1)} 25%{transform:translate(-10px,10px) scale(1.05)} 50%{transform:translate(10px,-10px) scale(0.95)} 75%{transform:translate(-5px,-5px) scale(1.1)} 100%{transform:translate(5px,5px) scale(1)} }
+    .shake { animation: shakeAnim 0.4s infinite; }
+    @keyframes shakeAnim { 0%{transform:translate(0,0)} 25%{transform:translate(5px,-5px)} 50%{transform:translate(-5px,5px)} 75%{transform:translate(5px,5px)} }
+
+    #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+    #joypad { position: absolute; bottom: 30px; left: 30px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.3); pointer-events: auto; }
+    #joy-stick { position: absolute; width: 50px; height: 50px; background: rgba(0,255,204,0.5); border-radius: 50%; top: 35px; left: 35px; pointer-events: none; }
+    #look-zone { position: absolute; top: 0; right: 0; width: 50%; height: 100%; pointer-events: auto; }
+    #interact-btn { position: absolute; bottom: 40px; right: 40px; width: 80px; height: 80px; border-radius: 50%; background: rgba(255,50,50,0.5); border: 2px solid #fff; color: #fff; font-weight: bold; font-size: 14px; pointer-events: auto; }
+</style>
+</head>
+<body>
+
+<!-- ==================== HTML (STRUCTURE) ==================== -->
+<canvas id="game-canvas"></canvas>
+
+<div id="hud" class="hidden">
+    <div class="stat">LEVEL: <span id="ui-level">1</span> | <span id="ui-house">The Hollow</span></div>
+    <div class="stat">COINS: <span id="ui-coins">0</span></div>
+    <div class="stat" style="color:#ff5555;">FOLLOW THE ARROWS TO THE PUZZLES</div>
+</div>
+
+<div id="menu" class="overlay">
+    <h1>SPOOKY CREW</h1>
+    <p>Find the arrows. Complete the tasks. Survive the jumpscares. Unlock all skins.</p>
+    <button class="btn" onclick="startGame()">ENTER THE HOUSES</button>
+    <button class="btn" onclick="openShop()">SKINS / SHOP</button>
+</div>
+
+<div id="shop-modal" class="overlay hidden">
+    <h1>CREW SKINS</h1>
+    <p>Use coins from puzzles to unlock skins.</p>
+    <div id="shop-grid"></div>
+    <button class="btn" onclick="closeShop()">BACK</button>
+</div>
+
+<div id="puzzle-modal" class="overlay hidden">
+    <div id="puzzle-content">
+        <h1 id="puzzle-title">TASK</h1>
+        <p id="puzzle-desc"></p>
+        <div id="puzzle-body"></div>
+        <div style="margin-top:15px;">
+            <button class="btn" style="border-color:#ff3333; color:#ff3333;" onclick="failPuzzle()">ABORT TASK</button>
+        </div>
+    </div>
+</div>
+
+<div id="jumpscare">
+    <svg viewBox="0 0 200 200">
+        <rect width="200" height="200" fill="#000"/>
+        <circle cx="100" cy="100" r="90" fill="#300"/>
+        <circle cx="65" cy="80" r="20" fill="#fff"/>
+        <circle cx="135" cy="80" r="20" fill="#fff"/>
+        <circle cx="65" cy="80" r="8" fill="#f00"/>
+        <circle cx="135" cy="80" r="8" fill="#f00"/>
+        <path d="M50 130 Q100 190 150 130 Q100 160 50 130" fill="#fff"/>
+        <path d="M60 135 L70 155 L80 135 L90 155 L100 135 L110 155 L120 135 L130 155 L140 135" stroke="#000" stroke-width="4" fill="none"/>
+    </svg>
+</div>
+
+<div id="mobile-controls" class="hidden">
+    <div id="joypad"><div id="joy-stick"></div></div>
+    <div id="look-zone"></div>
+    <button id="interact-btn">USE</button>
+</div>
+
+<!-- ==================== JAVASCRIPT (GAME LOGIC) ==================== -->
+<script>
+// --- AUDIO ---
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); }
+function playTone(freq, type, duration, vol=0.2) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq; gain.gain.value = vol;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+}
+function playScream() {
+    if (!audioCtx) return;
+    for (let i=0; i<6; i++) playTone(100 + Math.random()*900, 'sawtooth', 0.4, 0.4);
+    playTone(50, 'square', 0.8, 0.5);
+}
+
+// --- STATE ---
+let state = {
+    running: false, level: 1, coins: 0,
+    selectedSkin: 'default', ownedSkins: ['default'],
+    player: { x: 0, z: 0, yaw: 0, pitch: 0, speed: 6 },
+    house: { size: 22, walls: [], tasks: [] },
+    puzzleActive: false, currentTask: null,
+    isMobile: /Mobi|Android/i.test(navigator.userAgent)
+};
+
+// --- SAVE / LOAD (localStorage) ---
+function saveProgress() {
+    try {
+        localStorage.setItem("spookyCrewSave", JSON.stringify({
+            level: state.level,
+            coins: state.coins,
+            selectedSkin: state.selectedSkin,
+            ownedSkins: state.ownedSkins
+        }));
+    } catch(e) {}
+}
+function loadProgress() {
+    try {
+        const saved = localStorage.getItem("spookyCrewSave");
+        if (!saved) return;
+        const data = JSON.parse(saved);
+        state.level = data.level || 1;
+        state.coins = data.coins || 0;
+        state.selectedSkin = data.selectedSkin || 'default';
+        state.ownedSkins = data.ownedSkins || ['default'];
+        document.getElementById('ui-level').innerText = state.level;
+        document.getElementById('ui-coins').innerText = state.coins;
+    } catch(e) {}
+}
+
+const SKINS = {
+    default: { name: 'Crewmate', color: '#00ffcc', price: 0 },
+    boy:     { name: 'Boy Avatar', color: '#4488ff', price: 100 },
+    girl:    { name: 'Girl Avatar', color: '#ff66cc', price: 150 },
+    doom:    { name: 'Doctor Doom', color: '#228822', price: 300 }
+};
+
+const HOUSE_NAMES = [
+    "The Hollow", "Blackwood Asylum", "Crimson Manor", "The Dollhouse", "Shadow Creek",
+    "Deadlight Sanitarium", "Ghostline Motel", "Hellfire Farm", "The Wax Museum", "Nightmare Basement"
+];
+
+// --- CANVAS ---
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize);
+resize();
+
+// --- LEVEL GENERATION ---
+function generateHouse(level) {
+    const h = state.house;
+    h.walls = [];
+    h.size = 20 + level * 2;
+    const half = h.size / 2;
+
+    // Outer walls
+    h.walls.push({ x1: -half, z1: -half, x2: half, z2: -half });
+    h.walls.push({ x1: half, z1: -half, x2: half, z2: half });
+    h.walls.push({ x1: half, z1: half, x2: -half, z2: half });
+    h.walls.push({ x1: -half, z1: half, x2: -half, z2: -half });
+
+    // Inner maze walls
+    for (let i = 0; i < 4 + level; i++) {
+        const x = (Math.random() - 0.5) * (h.size - 8);
+        const z = (Math.random() - 0.5) * (h.size - 8);
+        const len = 3 + Math.random() * 4;
+        if (Math.random() > 0.5) h.walls.push({ x1: x, z1: z, x2: x + len, z2: z });
+        else h.walls.push({ x1: x, z1: z, x2: x, z2: z + len });
+    }
+
+    // Spawn tasks
+    h.tasks = [];
+    const numTasks = Math.min(5, 2 + Math.floor(level / 2));
+    for (let i = 0; i < numTasks; i++) {
+        let tx, tz;
+        do {
+            tx = (Math.random() - 0.5) * (h.size - 6);
+            tz = (Math.random() - 0.5) * (h.size - 6);
+        } while (Math.hypot(tx, tz - (half - 2)) < 4);
+        h.tasks.push({ x: tx, z: tz, done: false, type: ['wires','sequence','keypad','swipe'][i % 4] });
+    }
+
+    // Reset player
+    state.player.x = 0;
+    state.player.z = half - 2;
+    state.player.yaw = Math.PI;
+    state.player.pitch = 0;
+
+    document.getElementById('ui-level').innerText = level;
+    document.getElementById('ui-house').innerText = HOUSE_NAMES[(level - 1) % HOUSE_NAMES.length];
+}
+
+// --- COLLISION ---
+function checkCollision(nx, nz) {
+    const r = 0.4, half = state.house.size / 2;
+    if (Math.abs(nx) > half - r || Math.abs(nz) > half - r) return true;
+    for (let w of state.house.walls) {
+        const minX = Math.min(w.x1, w.x2) - r, maxX = Math.max(w.x1, w.x2) + r;
+        const minZ = Math.min(w.z1, w.z2) - r, maxZ = Math.max(w.z1, w.z2) + r;
+        if (nx > minX && nx < maxX && nz > minZ && nz < maxZ) return true;
+    }
+    return false;
+}
+
+// --- CONTROLS ---
+let keys = {};
+let joystick = { active: false, dx: 0, dy: 0, id: null };
+let lookTouch = { active: false, lastX: 0, lastY: 0, id: null };
+
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+canvas.addEventListener('click', () => { if (!state.isMobile && state.running && !state.puzzleActive) canvas.requestPointerLock(); });
+window.addEventListener('mousemove', e => {
+    if (document.pointerLockElement === canvas) {
+        state.player.yaw += e.movementX * 0.002;
+        state.player.pitch = Math.max(-1.2, Math.min(1.2, state.player.pitch - e.movementY * 0.002));
+    }
+});
+
+// Mobile Joystick
+const joypad = document.getElementById('joypad');
+const joyStick = document.getElementById('joy-stick');
+joypad.addEventListener('touchstart', e => { e.preventDefault(); joystick.active = true; joystick.id = e.changedTouches[0].identifier; }, {passive: false});
+window.addEventListener('touchmove', e => {
+    for (let t of e.changedTouches) {
+        if (joystick.active && t.identifier === joystick.id) {
+            const rect = joypad.getBoundingClientRect();
+            let dx = t.clientX - (rect.left + rect.width/2);
+            let dy = t.clientY - (rect.top + rect.height/2);
+            const dist = Math.hypot(dx, dy), maxD = rect.width/2 - 25;
+            if (dist > maxD) { dx = (dx/dist)*maxD; dy = (dy/dist)*maxD; }
+            joystick.dx = dx / maxD; joystick.dy = dy / maxD;
+            joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+        }
+        if (lookTouch.active && t.identifier === lookTouch.id) {
+            const dx = t.clientX - lookTouch.lastX, dy = t.clientY - lookTouch.lastY;
+            state.player.yaw += dx * 0.005;
+            state.player.pitch = Math.max(-1.2, Math.min(1.2, state.player.pitch - dy * 0.005));
+            lookTouch.lastX = t.clientX; lookTouch.lastY = t.clientY;
+        }
+    }
+}, {passive: false});
+window.addEventListener('touchend', e => {
+    for (let t of e.changedTouches) {
+        if (t.identifier === joystick.id) { joystick.active = false; joystick.dx = 0; joystick.dy = 0; joyStick.style.transform = 'translate(0,0)'; }
+        if (t.identifier === lookTouch.id) lookTouch.active = false;
+    }
+});
+document.getElementById('look-zone').addEventListener('touchstart', e => {
+    e.preventDefault(); const t = e.changedTouches[0];
+    lookTouch.active = true; lookTouch.id = t.identifier; lookTouch.lastX = t.clientX; lookTouch.lastY = t.clientY;
+}, {passive: false});
+
+// --- RENDER ---
+function render() {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#050505'); grad.addColorStop(0.5, '#1a0000'); grad.addColorStop(1, '#000');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    const numRays = state.isMobile ? 100 : 200, fov = Math.PI / 3, halfFOV = fov / 2;
+
+    for (let i = 0; i < numRays; i++) {
+        const angle = state.player.yaw - halfFOV + (i / numRays) * fov;
+        const rDist = castRay(angle);
+        const correctedDist = rDist * Math.cos(angle - state.player.yaw);
+        const wallHeight = (H / 2) / Math.max(0.1, correctedDist);
+        const wallTop = (H / 2) - wallHeight * 0.5;
+        const shade = Math.max(0, 1 - (correctedDist / 18));
+        ctx.fillStyle = `rgb(${Math.floor(60*shade)},${Math.floor(10*shade)},${Math.floor(80*shade)})`;
+        const sliceW = W / numRays;
+        ctx.fillRect(i * sliceW, wallTop, sliceW + 1, wallHeight);
+        ctx.fillStyle = `rgba(255,0,0,${shade * 0.5})`;
+        ctx.fillRect(i * sliceW, wallTop + wallHeight - 4, sliceW + 1, 4);
+    }
+
+    for (let task of state.house.tasks) {
+        if (!task.done) drawSprite(task.x, task.z, task.type);
+    }
+
+    ctx.strokeStyle = '#00ffcc'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(W/2 - 8, H/2); ctx.lineTo(W/2 + 8, H/2);
+    ctx.moveTo(W/2, H/2 - 8); ctx.lineTo(W/2, H/2 + 8);
+    ctx.stroke();
+}
+
+function castRay(angle) {
+    const dx = Math.sin(angle), dz = Math.cos(angle);
+    let minDist = 100;
+    for (let w of state.house.walls) {
+        const dist = raySegment(state.player.x, state.player.z, dx, dz, w.x1, w.z1, w.x2, w.z2);
+        if (dist < minDist) minDist = dist;
+    }
+    return minDist;
+}
+function raySegment(px, pz, dx, dz, x1, z1, x2, z2) {
+    const sx = x2 - x1, sz = z2 - z1, denom = dx * sz - dz * sx;
+    if (Math.abs(denom) < 1e-6) return 100;
+    const t = ((x1 - px) * sz - (z1 - pz) * sx) / denom;
+    const u = ((x1 - px) * dz - (z1 - pz) * dx) / denom;
+    return (t > 0 && u >= 0 && u <= 1) ? t : 100;
+}
+
+function drawSprite(sx, sz, type) {
+    const relX = sx - state.player.x, relZ = sz - state.player.z;
+    const dist = Math.hypot(relX, relZ);
+    if (dist < 0.5 || dist > 20) return;
+
+    const angleToSprite = Math.atan2(relX, relZ);
+    let diff = angleToSprite - state.player.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+
+    if (Math.abs(diff) < Math.PI / 3) {
+        const screenX = W/2 + (diff / (Math.PI/3)) * (W/2);
+        const size = (H / dist) * 0.6;
+        
+        ctx.fillStyle = '#ffcc00';
+        ctx.fillRect(screenX - size/2, H/2 - size/2, size, size);
+        ctx.strokeStyle = '#000';
+        ctx.strokeRect(screenX - size/2, H/2 - size/2, size, size);
+        
+        if (Math.floor(Date.now() / 400) % 2 === 0) {
+            const arrowY = H/2 - size/2 - 30;
+            ctx.fillStyle = '#00ffcc';
+            ctx.beginPath();
+            ctx.moveTo(screenX, arrowY + 20);
+            ctx.lineTo(screenX - 15, arrowY);
+            ctx.lineTo(screenX + 15, arrowY);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+}
+
+// --- UPDATE ---
+function update(dt) {
+    if (!state.running || state.puzzleActive) return;
+
+    let moveX = 0, moveZ = 0;
+    if (!state.isMobile) {
+        if (keys['KeyW'] || keys['ArrowUp']) moveZ += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) moveZ -= 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+    } else {
+        moveX = joystick.dx; moveZ = -joystick.dy;
+    }
+
+    if (moveX !== 0 || moveZ !== 0) {
+        const len = Math.hypot(moveX, moveZ); moveX /= len; moveZ /= len;
+        const fX = Math.sin(state.player.yaw), fZ = Math.cos(state.player.yaw);
+        const rX = Math.cos(state.player.yaw), rZ = -Math.sin(state.player.yaw);
+        const dx = (fX * moveZ + rX * moveX) * state.player.speed * dt;
+        const dz = (fZ * moveZ + rZ * moveX) * state.player.speed * dt;
+        if (!checkCollision(state.player.x + dx, state.player.z)) state.player.x += dx;
+        if (!checkCollision(state.player.x, state.player.z + dz)) state.player.z += dz;
+    }
+
+    for (let task of state.house.tasks) {
+        if (!task.done && Math.hypot(state.player.x - task.x, state.player.z - task.z) < 1.5) {
+            openPuzzle(task);
+            break;
+        }
+    }
+}
+
+let lastTime = 0;
+function loop(t) {
+    const dt = Math.min(0.1, (t - lastTime) / 1000);
+    lastTime = t;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+}
+
+// --- AMONG US PUZZLES ---
+function openPuzzle(task) {
+    state.puzzleActive = true;
+    state.currentTask = task;
+    document.getElementById('puzzle-modal').classList.remove('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+    
+    const body = document.getElementById('puzzle-body');
+    const title = document.getElementById('puzzle-title');
+    const desc = document.getElementById('puzzle-desc');
+    body.innerHTML = '';
+    
+    if (task.type === 'wires') {
+        title.innerText = "FIX WIRING";
+        desc.innerText = "Connect the matching wires: RED to RED, BLUE to BLUE, YELLOW to YELLOW.";
+        
+        const wires = ['RED', 'BLUE', 'YELLOW'];
+        let rightOrder = [...wires].sort(() => Math.random() - 0.5);
+        let selectedLeft = null, connected = 0;
+        
+        const container = document.createElement('div');
+        container.style.display = 'flex'; container.style.justifyContent = 'space-between'; container.style.padding = '10px'; container.style.background = '#000'; container.style.borderRadius = '8px';
+        
+        const leftCol = document.createElement('div'); leftCol.style.display = 'flex'; leftCol.style.flexDirection = 'column'; leftCol.style.gap = '10px';
+        const rightCol = document.createElement('div'); rightCol.style.display = 'flex'; rightCol.style.flexDirection = 'column'; rightCol.style.gap = '10px';
+        
+        wires.forEach(w => {
+            const b = document.createElement('button');
+            b.innerText = w; b.className = 'keypad-btn';
+            b.style.background = w.toLowerCase(); b.style.color = '#000'; b.style.fontWeight = 'bold';
+            b.onclick = () => {
+                selectedLeft = w;
+                b.style.border = '3px solid #fff';
+                leftCol.childNodes.forEach(c => { if(c !== b) c.style.border = '1px solid #555'; });
+            };
+            leftCol.appendChild(b);
+        });
+        
+        rightOrder.forEach(w => {
+            const b = document.createElement('button');
+            b.innerText = w; b.className = 'keypad-btn';
+            b.style.background = w.toLowerCase(); b.style.color = '#000'; b.style.fontWeight = 'bold';
+            b.onclick = () => {
+                if (!selectedLeft) return;
+                if (selectedLeft === w) {
+                    b.disabled = true; b.style.opacity = '0.5'; b.innerText = "CONNECTED";
+                    leftCol.childNodes.forEach(c => { if(c.innerText === w) { c.disabled = true; c.style.opacity = '0.5'; c.innerText = "DONE"; } });
+                    selectedLeft = null; connected++;
+                    playTone(600 + connected*100, 'sine', 0.15);
+                    if (connected === 3) winPuzzle();
+                } else failPuzzle();
+            };
+            rightCol.appendChild(b);
+        });
+
+        container.appendChild(leftCol); container.appendChild(rightCol);
+        body.appendChild(container);
+    }
+    else if (task.type === 'sequence') {
+        title.innerText = "CALIBRATE ENGINE";
+        desc.innerText = "Watch the light sequence and repeat it.";
+        const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00'];
+        const seq = [];
+        for (let i=0; i<3 + (state.level % 3); i++) seq.push(Math.floor(Math.random()*4));
+        
+        const grid = document.createElement('div');
+        let userSeq = [], showing = true;
+        
+        colors.forEach((c, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'seq-btn'; btn.style.background = c;
+            btn.onclick = () => {
+                if (showing) return;
+                btn.classList.add('lit'); setTimeout(() => btn.classList.remove('lit'), 150);
+                userSeq.push(idx);
+                playTone(300 + idx*100, 'sine', 0.1);
+                if (userSeq.length === seq.length) {
+                    if (userSeq.every((v, i) => v === seq[i])) winPuzzle();
+                    else failPuzzle();
+                }
+            };
+            grid.appendChild(btn);
+        });
+        body.appendChild(grid);
+
+        let step = 0;
+        const interval = setInterval(() => {
+            if (step >= seq.length) { clearInterval(interval); showing = false; return; }
+            const btn = grid.children[seq[step]];
+            btn.classList.add('lit'); playTone(300 + seq[step]*100, 'sine', 0.3);
+            setTimeout(() => btn.classList.remove('lit'), 250);
+            step++;
+        }, 600);
+    }
+    else if (task.type === 'keypad') {
+        title.innerText = "ENTER CODE";
+        desc.innerText = "The code is written nearby: " + (1234 * state.level);
+        const code = String(1234 * state.level);
+        let input = "";
+        const disp = document.createElement('div');
+        disp.id = 'keypad-display'; body.appendChild(disp);
+        
+        const pad = document.createElement('div'); pad.className = 'keypad-grid';
+        ['1','2','3','4','5','6','7','8','9','C','0','OK'].forEach(k => {
+            const btn = document.createElement('button'); btn.className = 'keypad-btn'; btn.innerText = k;
+            btn.onclick = () => {
+                if (k === 'C') input = "";
+                else if (k === 'OK') {
+                    if (input === code) winPuzzle(); else failPuzzle();
+                    return;
+                } else if (input.length < 4) input += k;
+                disp.innerText = input.padEnd(4, '_');
+            };
+            pad.appendChild(btn);
+        });
+        body.appendChild(pad); disp.innerText = "____";
+    }
+    else {
+        title.innerText = "CARD SWIPE";
+        desc.innerText = "Drag the card all the way to the right.";
+        const track = document.createElement('div'); track.className = 'swipe-track';
+        const fill = document.createElement('div'); fill.className = 'swipe-fill';
+        const card = document.createElement('div'); card.className = 'swipe-card'; card.innerText = "ID CARD";
+        track.appendChild(fill); track.appendChild(card);
+        body.appendChild(track);
+
+        let dragging = false, startX = 0, currentX = 10;
+        const moveHandler = (clientX) => {
+            if (!dragging) return;
+            const rect = track.getBoundingClientRect();
+            let dx = clientX - startX;
+            currentX = Math.max(10, Math.min(rect.width - 70, currentX + dx));
+            startX = clientX;
+            card.style.left = currentX + 'px';
+            fill.style.width = (currentX / (rect.width - 70)) * 100 + '%';
+            if (currentX >= rect.width - 75) {
+                dragging = false;
+                playTone(600, 'sine', 0.2);
+                setTimeout(() => playTone(800, 'sine', 0.3), 150);
+                winPuzzle();
+            }
+        };
+        card.addEventListener('mousedown', e => { dragging = true; startX = e.clientX; });
+        window.addEventListener('mousemove', e => moveHandler(e.clientX));
+        card.addEventListener('touchstart', e => { dragging = true; startX = e.touches[0].clientX; }, {passive: true});
+        window.addEventListener('touchmove', e => { if(dragging) moveHandler(e.touches[0].clientX); }, {passive: true});
+        window.addEventListener('mouseup', () => dragging = false);
+        window.addEventListener('touchend', () => dragging = false);
+    }
+}
+
+function winPuzzle() {
+    state.puzzleActive = false;
+    document.getElementById('puzzle-modal').classList.add('hidden');
+    if (state.currentTask) state.currentTask.done = true;
+    const reward = 50 * state.level;
+    state.coins += reward;
+    document.getElementById('ui-coins').innerText = state.coins;
+    saveProgress();
+    playTone(600, 'sine', 0.2);
+    setTimeout(() => playTone(800, 'sine', 0.3), 150);
+    
+    if (state.house.tasks.every(t => t.done)) {
+        setTimeout(() => {
+            state.level++;
+            saveProgress();
+            generateHouse(state.level);
+        }, 1000);
+    }
+}
+
+function failPuzzle() {
+    state.puzzleActive = false;
+    document.getElementById('puzzle-modal').classList.add('hidden');
+    triggerJumpscare();
+}
+
+function triggerJumpscare() {
+    playScream();
+    const js = document.getElementById('jumpscare');
+    js.style.display = 'flex';
+    document.body.classList.add('shake');
+    setTimeout(() => {
+        js.style.display = 'none';
+        document.body.classList.remove('shake');
+        state.player.x = 0; state.player.z = state.house.size/2 - 2; state.player.yaw = Math.PI;
+    }, 1500);
+}
+
+function startGame() {
+    initAudio();
+    document.getElementById('menu').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    if (state.isMobile) document.getElementById('mobile-controls').classList.remove('hidden');
+    state.running = true;
+    generateHouse(state.level);
+    requestAnimationFrame(loop);
+}
+
+function openShop() {
+    document.getElementById('menu').classList.add('hidden');
+    document.getElementById('shop-modal').classList.remove('hidden');
+    const grid = document.getElementById('shop-grid'); grid.innerHTML = '';
+    for (let key in SKINS) {
+        const s = SKINS[key], card = document.createElement('div');
+        card.className = 'skin-card' + (state.ownedSkins.includes(key)?' owned':'') + (state.selectedSkin===key?' selected':'');
+        card.innerHTML = `<div class="skin-swatch" style="background:${s.color};"></div><div style="font-weight:bold;">${s.name}</div><div style="font-size:12px;color:#00ffcc;">${s.price===0?'FREE':s.price+' Coins'}</div>`;
+        card.onclick = () => {
+            if (state.ownedSkins.includes(key)) { state.selectedSkin = key; saveProgress(); openShop(); }
+            else if (state.coins >= s.price) {
+                state.coins -= s.price; state.ownedSkins.push(key); state.selectedSkin = key;
+                document.getElementById('ui-coins').innerText = state.coins;
+                saveProgress();
+                playTone(1000, 'sine', 0.2); openShop();
+            } else playTone(150, 'sawtooth', 0.2);
+        };
+        grid.appendChild(card);
+    }
+}
+function closeShop() { document.getElementById('shop-modal').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); }
+
+document.getElementById('interact-btn').addEventListener('click', () => {
+    if (state.running && !state.puzzleActive) {
+        for (let task of state.house.tasks) {
+            if (!task.done && Math.hypot(state.player.x - task.x, state.player.z - task.z) < 3) { openPuzzle(task); break; }
+        }
+    }
+});
+
+// --- INIT SAVE ON LOAD ---
+loadProgress();
+</script>
+</body>
+</html><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SPOOKY CREW - Among Us Style</title>
+
+<!-- ==================== CSS (STYLING) ==================== -->
+<style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Courier New', monospace; color: #fff; }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+
+    #hud { position: fixed; top: 10px; left: 10px; pointer-events: none; z-index: 10; text-shadow: 0 0 5px #000; font-weight: bold; }
+    .stat { font-size: 16px; margin-bottom: 4px; color: #00ffcc; }
+
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; text-align: center; padding: 20px; }
+    .hidden { display: none !important; }
+
+    h1 { color: #ff3333; font-size: 28px; margin-bottom: 10px; text-shadow: 0 0 10px #ff0000; }
+    p { margin-bottom: 15px; font-size: 14px; color: #ccc; max-width: 500px; }
+
+    .btn { background: #222; color: #00ffcc; border: 2px solid #00ffcc; padding: 12px 24px; font-size: 16px; font-family: inherit; font-weight: bold; cursor: pointer; border-radius: 6px; margin: 5px; transition: 0.15s; }
+    .btn:hover { background: #00ffcc; color: #000; }
+
+    #shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 15px 0; width: 100%; max-width: 400px; }
+    .skin-card { background: #111; border: 2px solid #444; padding: 10px; border-radius: 8px; cursor: pointer; text-align: center; }
+    .skin-card.owned { border-color: #00ffcc; }
+    .skin-card.selected { background: #003322; border-color: #00ffcc; box-shadow: 0 0 10px #00ffcc; }
+    .skin-swatch { width: 40px; height: 40px; border-radius: 50%; margin: 0 auto 8px; }
+
+    #puzzle-modal { background: rgba(0,0,0,0.95); }
+    #puzzle-content { background: #111; border: 3px solid #ff3333; padding: 20px; border-radius: 12px; max-width: 450px; width: 95%; }
+    .wire-row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; padding: 10px; background: #222; border-radius: 6px; cursor: pointer; border-left: 8px solid #fff; }
+    .seq-btn { width: 55px; height: 55px; border-radius: 10px; border: none; font-size: 20px; font-weight: bold; cursor: pointer; margin: 5px; opacity: 0.4; transition: 0.1s; }
+    .seq-btn.lit { opacity: 1; box-shadow: 0 0 15px #fff; }
+    #keypad-display { font-size: 28px; letter-spacing: 6px; background: #000; padding: 12px; margin-bottom: 10px; border: 1px solid #444; min-height: 55px; text-align: center; }
+    .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .keypad-btn { padding: 15px; font-size: 20px; background: #333; color: #fff; border: 1px solid #555; cursor: pointer; border-radius: 6px; }
+    .keypad-btn:active { background: #555; }
+    .swipe-track { width: 100%; height: 60px; background: #222; border: 2px solid #555; border-radius: 8px; position: relative; overflow: hidden; margin: 15px 0; cursor: grab; }
+    .swipe-fill { height: 100%; width: 0%; background: #00ffcc; transition: width 0.1s; }
+    .swipe-card { position: absolute; top: 8px; left: 10px; width: 60px; height: 44px; background: #fff; border-radius: 4px; border: 2px solid #333; cursor: grab; }
+    .swipe-card.done { left: calc(100% - 70px); }
+
+    #jumpscare { position: fixed; inset: 0; z-index: 9999; background: #000; display: none; justify-content: center; align-items: center; }
+    #jumpscare svg { width: 80vmin; height: 80vmin; animation: jitter 0.08s infinite; }
+    @keyframes jitter { 0%{transform:translate(0,0) scale(1)} 25%{transform:translate(-10px,10px) scale(1.05)} 50%{transform:translate(10px,-10px) scale(0.95)} 75%{transform:translate(-5px,-5px) scale(1.1)} 100%{transform:translate(5px,5px) scale(1)} }
+    .shake { animation: shakeAnim 0.4s infinite; }
+    @keyframes shakeAnim { 0%{transform:translate(0,0)} 25%{transform:translate(5px,-5px)} 50%{transform:translate(-5px,5px)} 75%{transform:translate(5px,5px)} }
+
+    #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+    #joypad { position: absolute; bottom: 30px; left: 30px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.3); pointer-events: auto; }
+    #joy-stick { position: absolute; width: 50px; height: 50px; background: rgba(0,255,204,0.5); border-radius: 50%; top: 35px; left: 35px; pointer-events: none; }
+    #look-zone { position: absolute; top: 0; right: 0; width: 50%; height: 100%; pointer-events: auto; }
+    #interact-btn { position: absolute; bottom: 40px; right: 40px; width: 80px; height: 80px; border-radius: 50%; background: rgba(255,50,50,0.5); border: 2px solid #fff; color: #fff; font-weight: bold; font-size: 14px; pointer-events: auto; }
+</style>
+</head>
+<body>
+
+<!-- ==================== HTML (STRUCTURE) ==================== -->
+<canvas id="game-canvas"></canvas>
+
+<div id="hud" class="hidden">
+    <div class="stat">LEVEL: <span id="ui-level">1</span> | <span id="ui-house">The Hollow</span></div>
+    <div class="stat">COINS: <span id="ui-coins">0</span></div>
+    <div class="stat" style="color:#ff5555;">FOLLOW THE ARROWS TO THE PUZZLES</div>
+</div>
+
+<div id="menu" class="overlay">
+    <h1>SPOOKY CREW</h1>
+    <p>Find the arrows. Complete the tasks. Survive the jumpscares. Unlock all skins.</p>
+    <button class="btn" onclick="startGame()">ENTER THE HOUSES</button>
+    <button class="btn" onclick="openShop()">SKINS / SHOP</button>
+</div>
+
+<div id="shop-modal" class="overlay hidden">
+    <h1>CREW SKINS</h1>
+    <p>Use coins from puzzles to unlock skins.</p>
+    <div id="shop-grid"></div>
+    <button class="btn" onclick="closeShop()">BACK</button>
+</div>
+
+<div id="puzzle-modal" class="overlay hidden">
+    <div id="puzzle-content">
+        <h1 id="puzzle-title">TASK</h1>
+        <p id="puzzle-desc"></p>
+        <div id="puzzle-body"></div>
+        <div style="margin-top:15px;">
+            <button class="btn" style="border-color:#ff3333; color:#ff3333;" onclick="failPuzzle()">ABORT TASK</button>
+        </div>
+    </div>
+</div>
+
+<div id="jumpscare">
+    <svg viewBox="0 0 200 200">
+        <rect width="200" height="200" fill="#000"/>
+        <circle cx="100" cy="100" r="90" fill="#300"/>
+        <circle cx="65" cy="80" r="20" fill="#fff"/>
+        <circle cx="135" cy="80" r="20" fill="#fff"/>
+        <circle cx="65" cy="80" r="8" fill="#f00"/>
+        <circle cx="135" cy="80" r="8" fill="#f00"/>
+        <path d="M50 130 Q100 190 150 130 Q100 160 50 130" fill="#fff"/>
+        <path d="M60 135 L70 155 L80 135 L90 155 L100 135 L110 155 L120 135 L130 155 L140 135" stroke="#000" stroke-width="4" fill="none"/>
+    </svg>
+</div>
+
+<div id="mobile-controls" class="hidden">
+    <div id="joypad"><div id="joy-stick"></div></div>
+    <div id="look-zone"></div>
+    <button id="interact-btn">USE</button>
+</div>
+
+<!-- ==================== JAVASCRIPT (GAME LOGIC) ==================== -->
+<script>
+// --- AUDIO ---
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); }
+function playTone(freq, type, duration, vol=0.2) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq; gain.gain.value = vol;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+}
+function playScream() {
+    if (!audioCtx) return;
+    for (let i=0; i<6; i++) playTone(100 + Math.random()*900, 'sawtooth', 0.4, 0.4);
+    playTone(50, 'square', 0.8, 0.5);
+}
+
+// --- STATE ---
+let state = {
+    running: false, level: 1, coins: 0,
+    selectedSkin: 'default', ownedSkins: ['default'],
+    player: { x: 0, z: 0, yaw: 0, pitch: 0, speed: 6 },
+    house: { size: 22, walls: [], tasks: [] },
+    puzzleActive: false, currentTask: null,
+    isMobile: /Mobi|Android/i.test(navigator.userAgent)
+};
+
+// --- SAVE / LOAD (localStorage) ---
+function saveProgress() {
+    try {
+        localStorage.setItem("spookyCrewSave", JSON.stringify({
+            level: state.level,
+            coins: state.coins,
+            selectedSkin: state.selectedSkin,
+            ownedSkins: state.ownedSkins
+        }));
+    } catch(e) {}
+}
+function loadProgress() {
+    try {
+        const saved = localStorage.getItem("spookyCrewSave");
+        if (!saved) return;
+        const data = JSON.parse(saved);
+        state.level = data.level || 1;
+        state.coins = data.coins || 0;
+        state.selectedSkin = data.selectedSkin || 'default';
+        state.ownedSkins = data.ownedSkins || ['default'];
+        document.getElementById('ui-level').innerText = state.level;
+        document.getElementById('ui-coins').innerText = state.coins;
+    } catch(e) {}
+}
+
+const SKINS = {
+    default: { name: 'Crewmate', color: '#00ffcc', price: 0 },
+    boy:     { name: 'Boy Avatar', color: '#4488ff', price: 100 },
+    girl:    { name: 'Girl Avatar', color: '#ff66cc', price: 150 },
+    doom:    { name: 'Doctor Doom', color: '#228822', price: 300 }
+};
+
+const HOUSE_NAMES = [
+    "The Hollow", "Blackwood Asylum", "Crimson Manor", "The Dollhouse", "Shadow Creek",
+    "Deadlight Sanitarium", "Ghostline Motel", "Hellfire Farm", "The Wax Museum", "Nightmare Basement"
+];
+
+// --- CANVAS ---
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize);
+resize();
+
+// --- LEVEL GENERATION ---
+function generateHouse(level) {
+    const h = state.house;
+    h.walls = [];
+    h.size = 20 + level * 2;
+    const half = h.size / 2;
+
+    // Outer walls
+    h.walls.push({ x1: -half, z1: -half, x2: half, z2: -half });
+    h.walls.push({ x1: half, z1: -half, x2: half, z2: half });
+    h.walls.push({ x1: half, z1: half, x2: -half, z2: half });
+    h.walls.push({ x1: -half, z1: half, x2: -half, z2: -half });
+
+    // Inner maze walls
+    for (let i = 0; i < 4 + level; i++) {
+        const x = (Math.random() - 0.5) * (h.size - 8);
+        const z = (Math.random() - 0.5) * (h.size - 8);
+        const len = 3 + Math.random() * 4;
+        if (Math.random() > 0.5) h.walls.push({ x1: x, z1: z, x2: x + len, z2: z });
+        else h.walls.push({ x1: x, z1: z, x2: x, z2: z + len });
+    }
+
+    // Spawn tasks
+    h.tasks = [];
+    const numTasks = Math.min(5, 2 + Math.floor(level / 2));
+    for (let i = 0; i < numTasks; i++) {
+        let tx, tz;
+        do {
+            tx = (Math.random() - 0.5) * (h.size - 6);
+            tz = (Math.random() - 0.5) * (h.size - 6);
+        } while (Math.hypot(tx, tz - (half - 2)) < 4);
+        h.tasks.push({ x: tx, z: tz, done: false, type: ['wires','sequence','keypad','swipe'][i % 4] });
+    }
+
+    // Reset player
+    state.player.x = 0;
+    state.player.z = half - 2;
+    state.player.yaw = Math.PI;
+    state.player.pitch = 0;
+
+    document.getElementById('ui-level').innerText = level;
+    document.getElementById('ui-house').innerText = HOUSE_NAMES[(level - 1) % HOUSE_NAMES.length];
+}
+
+// --- COLLISION ---
+function checkCollision(nx, nz) {
+    const r = 0.4, half = state.house.size / 2;
+    if (Math.abs(nx) > half - r || Math.abs(nz) > half - r) return true;
+    for (let w of state.house.walls) {
+        const minX = Math.min(w.x1, w.x2) - r, maxX = Math.max(w.x1, w.x2) + r;
+        const minZ = Math.min(w.z1, w.z2) - r, maxZ = Math.max(w.z1, w.z2) + r;
+        if (nx > minX && nx < maxX && nz > minZ && nz < maxZ) return true;
+    }
+    return false;
+}
+
+// --- CONTROLS ---
+let keys = {};
+let joystick = { active: false, dx: 0, dy: 0, id: null };
+let lookTouch = { active: false, lastX: 0, lastY: 0, id: null };
+
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+canvas.addEventListener('click', () => { if (!state.isMobile && state.running && !state.puzzleActive) canvas.requestPointerLock(); });
+window.addEventListener('mousemove', e => {
+    if (document.pointerLockElement === canvas) {
+        state.player.yaw += e.movementX * 0.002;
+        state.player.pitch = Math.max(-1.2, Math.min(1.2, state.player.pitch - e.movementY * 0.002));
+    }
+});
+
+// Mobile Joystick
+const joypad = document.getElementById('joypad');
+const joyStick = document.getElementById('joy-stick');
+joypad.addEventListener('touchstart', e => { e.preventDefault(); joystick.active = true; joystick.id = e.changedTouches[0].identifier; }, {passive: false});
+window.addEventListener('touchmove', e => {
+    for (let t of e.changedTouches) {
+        if (joystick.active && t.identifier === joystick.id) {
+            const rect = joypad.getBoundingClientRect();
+            let dx = t.clientX - (rect.left + rect.width/2);
+            let dy = t.clientY - (rect.top + rect.height/2);
+            const dist = Math.hypot(dx, dy), maxD = rect.width/2 - 25;
+            if (dist > maxD) { dx = (dx/dist)*maxD; dy = (dy/dist)*maxD; }
+            joystick.dx = dx / maxD; joystick.dy = dy / maxD;
+            joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+        }
+        if (lookTouch.active && t.identifier === lookTouch.id) {
+            const dx = t.clientX - lookTouch.lastX, dy = t.clientY - lookTouch.lastY;
+            state.player.yaw += dx * 0.005;
+            state.player.pitch = Math.max(-1.2, Math.min(1.2, state.player.pitch - dy * 0.005));
+            lookTouch.lastX = t.clientX; lookTouch.lastY = t.clientY;
+        }
+    }
+}, {passive: false});
+window.addEventListener('touchend', e => {
+    for (let t of e.changedTouches) {
+        if (t.identifier === joystick.id) { joystick.active = false; joystick.dx = 0; joystick.dy = 0; joyStick.style.transform = 'translate(0,0)'; }
+        if (t.identifier === lookTouch.id) lookTouch.active = false;
+    }
+});
+document.getElementById('look-zone').addEventListener('touchstart', e => {
+    e.preventDefault(); const t = e.changedTouches[0];
+    lookTouch.active = true; lookTouch.id = t.identifier; lookTouch.lastX = t.clientX; lookTouch.lastY = t.clientY;
+}, {passive: false});
+
+// --- RENDER ---
+function render() {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#050505'); grad.addColorStop(0.5, '#1a0000'); grad.addColorStop(1, '#000');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    const numRays = state.isMobile ? 100 : 200, fov = Math.PI / 3, halfFOV = fov / 2;
+
+    for (let i = 0; i < numRays; i++) {
+        const angle = state.player.yaw - halfFOV + (i / numRays) * fov;
+        const rDist = castRay(angle);
+        const correctedDist = rDist * Math.cos(angle - state.player.yaw);
+        const wallHeight = (H / 2) / Math.max(0.1, correctedDist);
+        const wallTop = (H / 2) - wallHeight * 0.5;
+        const shade = Math.max(0, 1 - (correctedDist / 18));
+        ctx.fillStyle = `rgb(${Math.floor(60*shade)},${Math.floor(10*shade)},${Math.floor(80*shade)})`;
+        const sliceW = W / numRays;
+        ctx.fillRect(i * sliceW, wallTop, sliceW + 1, wallHeight);
+        ctx.fillStyle = `rgba(255,0,0,${shade * 0.5})`;
+        ctx.fillRect(i * sliceW, wallTop + wallHeight - 4, sliceW + 1, 4);
+    }
+
+    for (let task of state.house.tasks) {
+        if (!task.done) drawSprite(task.x, task.z, task.type);
+    }
+
+    ctx.strokeStyle = '#00ffcc'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(W/2 - 8, H/2); ctx.lineTo(W/2 + 8, H/2);
+    ctx.moveTo(W/2, H/2 - 8); ctx.lineTo(W/2, H/2 + 8);
+    ctx.stroke();
+}
+
+function castRay(angle) {
+    const dx = Math.sin(angle), dz = Math.cos(angle);
+    let minDist = 100;
+    for (let w of state.house.walls) {
+        const dist = raySegment(state.player.x, state.player.z, dx, dz, w.x1, w.z1, w.x2, w.z2);
+        if (dist < minDist) minDist = dist;
+    }
+    return minDist;
+}
+function raySegment(px, pz, dx, dz, x1, z1, x2, z2) {
+    const sx = x2 - x1, sz = z2 - z1, denom = dx * sz - dz * sx;
+    if (Math.abs(denom) < 1e-6) return 100;
+    const t = ((x1 - px) * sz - (z1 - pz) * sx) / denom;
+    const u = ((x1 - px) * dz - (z1 - pz) * dx) / denom;
+    return (t > 0 && u >= 0 && u <= 1) ? t : 100;
+}
+
+function drawSprite(sx, sz, type) {
+    const relX = sx - state.player.x, relZ = sz - state.player.z;
+    const dist = Math.hypot(relX, relZ);
+    if (dist < 0.5 || dist > 20) return;
+
+    const angleToSprite = Math.atan2(relX, relZ);
+    let diff = angleToSprite - state.player.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+
+    if (Math.abs(diff) < Math.PI / 3) {
+        const screenX = W/2 + (diff / (Math.PI/3)) * (W/2);
+        const size = (H / dist) * 0.6;
+        
+        ctx.fillStyle = '#ffcc00';
+        ctx.fillRect(screenX - size/2, H/2 - size/2, size, size);
+        ctx.strokeStyle = '#000';
+        ctx.strokeRect(screenX - size/2, H/2 - size/2, size, size);
+        
+        if (Math.floor(Date.now() / 400) % 2 === 0) {
+            const arrowY = H/2 - size/2 - 30;
+            ctx.fillStyle = '#00ffcc';
+            ctx.beginPath();
+            ctx.moveTo(screenX, arrowY + 20);
+            ctx.lineTo(screenX - 15, arrowY);
+            ctx.lineTo(screenX + 15, arrowY);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+}
+
+// --- UPDATE ---
+function update(dt) {
+    if (!state.running || state.puzzleActive) return;
+
+    let moveX = 0, moveZ = 0;
+    if (!state.isMobile) {
+        if (keys['KeyW'] || keys['ArrowUp']) moveZ += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) moveZ -= 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+    } else {
+        moveX = joystick.dx; moveZ = -joystick.dy;
+    }
+
+    if (moveX !== 0 || moveZ !== 0) {
+        const len = Math.hypot(moveX, moveZ); moveX /= len; moveZ /= len;
+        const fX = Math.sin(state.player.yaw), fZ = Math.cos(state.player.yaw);
+        const rX = Math.cos(state.player.yaw), rZ = -Math.sin(state.player.yaw);
+        const dx = (fX * moveZ + rX * moveX) * state.player.speed * dt;
+        const dz = (fZ * moveZ + rZ * moveX) * state.player.speed * dt;
+        if (!checkCollision(state.player.x + dx, state.player.z)) state.player.x += dx;
+        if (!checkCollision(state.player.x, state.player.z + dz)) state.player.z += dz;
+    }
+
+    for (let task of state.house.tasks) {
+        if (!task.done && Math.hypot(state.player.x - task.x, state.player.z - task.z) < 1.5) {
+            openPuzzle(task);
+            break;
+        }
+    }
+}
+
+let lastTime = 0;
+function loop(t) {
+    const dt = Math.min(0.1, (t - lastTime) / 1000);
+    lastTime = t;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+}
+
+// --- AMONG US PUZZLES ---
+function openPuzzle(task) {
+    state.puzzleActive = true;
+    state.currentTask = task;
+    document.getElementById('puzzle-modal').classList.remove('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+    
+    const body = document.getElementById('puzzle-body');
+    const title = document.getElementById('puzzle-title');
+    const desc = document.getElementById('puzzle-desc');
+    body.innerHTML = '';
+    
+    if (task.type === 'wires') {
+        title.innerText = "FIX WIRING";
+        desc.innerText = "Connect the matching wires: RED to RED, BLUE to BLUE, YELLOW to YELLOW.";
+        
+        const wires = ['RED', 'BLUE', 'YELLOW'];
+        let rightOrder = [...wires].sort(() => Math.random() - 0.5);
+        let selectedLeft = null, connected = 0;
+        
+        const container = document.createElement('div');
+        container.style.display = 'flex'; container.style.justifyContent = 'space-between'; container.style.padding = '10px'; container.style.background = '#000'; container.style.borderRadius = '8px';
+        
+        const leftCol = document.createElement('div'); leftCol.style.display = 'flex'; leftCol.style.flexDirection = 'column'; leftCol.style.gap = '10px';
+        const rightCol = document.createElement('div'); rightCol.style.display = 'flex'; rightCol.style.flexDirection = 'column'; rightCol.style.gap = '10px';
+        
+        wires.forEach(w => {
+            const b = document.createElement('button');
+            b.innerText = w; b.className = 'keypad-btn';
+            b.style.background = w.toLowerCase(); b.style.color = '#000'; b.style.fontWeight = 'bold';
+            b.onclick = () => {
+                selectedLeft = w;
+                b.style.border = '3px solid #fff';
+                leftCol.childNodes.forEach(c => { if(c !== b) c.style.border = '1px solid #555'; });
+            };
+            leftCol.appendChild(b);
+        });
+        
+        rightOrder.forEach(w => {
+            const b = document.createElement('button');
+            b.innerText = w; b.className = 'keypad-btn';
+            b.style.background = w.toLowerCase(); b.style.color = '#000'; b.style.fontWeight = 'bold';
+            b.onclick = () => {
+                if (!selectedLeft) return;
+                if (selectedLeft === w) {
+                    b.disabled = true; b.style.opacity = '0.5'; b.innerText = "CONNECTED";
+                    leftCol.childNodes.forEach(c => { if(c.innerText === w) { c.disabled = true; c.style.opacity = '0.5'; c.innerText = "DONE"; } });
+                    selectedLeft = null; connected++;
+                    playTone(600 + connected*100, 'sine', 0.15);
+                    if (connected === 3) winPuzzle();
+                } else failPuzzle();
+            };
+            rightCol.appendChild(b);
+        });
+
+        container.appendChild(leftCol); container.appendChild(rightCol);
+        body.appendChild(container);
+    }
+    else if (task.type === 'sequence') {
+        title.innerText = "CALIBRATE ENGINE";
+        desc.innerText = "Watch the light sequence and repeat it.";
+        const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00'];
+        const seq = [];
+        for (let i=0; i<3 + (state.level % 3); i++) seq.push(Math.floor(Math.random()*4));
+        
+        const grid = document.createElement('div');
+        let userSeq = [], showing = true;
+        
+        colors.forEach((c, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'seq-btn'; btn.style.background = c;
+            btn.onclick = () => {
+                if (showing) return;
+                btn.classList.add('lit'); setTimeout(() => btn.classList.remove('lit'), 150);
+                userSeq.push(idx);
+                playTone(300 + idx*100, 'sine', 0.1);
+                if (userSeq.length === seq.length) {
+                    if (userSeq.every((v, i) => v === seq[i])) winPuzzle();
+                    else failPuzzle();
+                }
+            };
+            grid.appendChild(btn);
+        });
+        body.appendChild(grid);
+
+        let step = 0;
+        const interval = setInterval(() => {
+            if (step >= seq.length) { clearInterval(interval); showing = false; return; }
+            const btn = grid.children[seq[step]];
+            btn.classList.add('lit'); playTone(300 + seq[step]*100, 'sine', 0.3);
+            setTimeout(() => btn.classList.remove('lit'), 250);
+            step++;
+        }, 600);
+    }
+    else if (task.type === 'keypad') {
+        title.innerText = "ENTER CODE";
+        desc.innerText = "The code is written nearby: " + (1234 * state.level);
+        const code = String(1234 * state.level);
+        let input = "";
+        const disp = document.createElement('div');
+        disp.id = 'keypad-display'; body.appendChild(disp);
+        
+        const pad = document.createElement('div'); pad.className = 'keypad-grid';
+        ['1','2','3','4','5','6','7','8','9','C','0','OK'].forEach(k => {
+            const btn = document.createElement('button'); btn.className = 'keypad-btn'; btn.innerText = k;
+            btn.onclick = () => {
+                if (k === 'C') input = "";
+                else if (k === 'OK') {
+                    if (input === code) winPuzzle(); else failPuzzle();
+                    return;
+                } else if (input.length < 4) input += k;
+                disp.innerText = input.padEnd(4, '_');
+            };
+            pad.appendChild(btn);
+        });
+        body.appendChild(pad); disp.innerText = "____";
+    }
+    else {
+        title.innerText = "CARD SWIPE";
+        desc.innerText = "Drag the card all the way to the right.";
+        const track = document.createElement('div'); track.className = 'swipe-track';
+        const fill = document.createElement('div'); fill.className = 'swipe-fill';
+        const card = document.createElement('div'); card.className = 'swipe-card'; card.innerText = "ID CARD";
+        track.appendChild(fill); track.appendChild(card);
+        body.appendChild(track);
+
+        let dragging = false, startX = 0, currentX = 10;
+        const moveHandler = (clientX) => {
+            if (!dragging) return;
+            const rect = track.getBoundingClientRect();
+            let dx = clientX - startX;
+            currentX = Math.max(10, Math.min(rect.width - 70, currentX + dx));
+            startX = clientX;
+            card.style.left = currentX + 'px';
+            fill.style.width = (currentX / (rect.width - 70)) * 100 + '%';
+            if (currentX >= rect.width - 75) {
+                dragging = false;
+                playTone(600, 'sine', 0.2);
+                setTimeout(() => playTone(800, 'sine', 0.3), 150);
+                winPuzzle();
+            }
+        };
+        card.addEventListener('mousedown', e => { dragging = true; startX = e.clientX; });
+        window.addEventListener('mousemove', e => moveHandler(e.clientX));
+        card.addEventListener('touchstart', e => { dragging = true; startX = e.touches[0].clientX; }, {passive: true});
+        window.addEventListener('touchmove', e => { if(dragging) moveHandler(e.touches[0].clientX); }, {passive: true});
+        window.addEventListener('mouseup', () => dragging = false);
+        window.addEventListener('touchend', () => dragging = false);
+    }
+}
+
+function winPuzzle() {
+    state.puzzleActive = false;
+    document.getElementById('puzzle-modal').classList.add('hidden');
+    if (state.currentTask) state.currentTask.done = true;
+    const reward = 50 * state.level;
+    state.coins += reward;
+    document.getElementById('ui-coins').innerText = state.coins;
+    saveProgress();
+    playTone(600, 'sine', 0.2);
+    setTimeout(() => playTone(800, 'sine', 0.3), 150);
+    
+    if (state.house.tasks.every(t => t.done)) {
+        setTimeout(() => {
+            state.level++;
+            saveProgress();
+            generateHouse(state.level);
+        }, 1000);
+    }
+}
+
+function failPuzzle() {
+    state.puzzleActive = false;
+    document.getElementById('puzzle-modal').classList.add('hidden');
+    triggerJumpscare();
+}
+
+function triggerJumpscare() {
+    playScream();
+    const js = document.getElementById('jumpscare');
+    js.style.display = 'flex';
+    document.body.classList.add('shake');
+    setTimeout(() => {
+        js.style.display = 'none';
+        document.body.classList.remove('shake');
+        state.player.x = 0; state.player.z = state.house.size/2 - 2; state.player.yaw = Math.PI;
+    }, 1500);
+}
+
+function startGame() {
+    initAudio();
+    document.getElementById('menu').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    if (state.isMobile) document.getElementById('mobile-controls').classList.remove('hidden');
+    state.running = true;
+    generateHouse(state.level);
+    requestAnimationFrame(loop);
+}
+
+function openShop() {
+    document.getElementById('menu').classList.add('hidden');
+    document.getElementById('shop-modal').classList.remove('hidden');
+    const grid = document.getElementById('shop-grid'); grid.innerHTML = '';
+    for (let key in SKINS) {
+        const s = SKINS[key], card = document.createElement('div');
+        card.className = 'skin-card' + (state.ownedSkins.includes(key)?' owned':'') + (state.selectedSkin===key?' selected':'');
+        card.innerHTML = `<div class="skin-swatch" style="background:${s.color};"></div><div style="font-weight:bold;">${s.name}</div><div style="font-size:12px;color:#00ffcc;">${s.price===0?'FREE':s.price+' Coins'}</div>`;
+        card.onclick = () => {
+            if (state.ownedSkins.includes(key)) { state.selectedSkin = key; saveProgress(); openShop(); }
+            else if (state.coins >= s.price) {
+                state.coins -= s.price; state.ownedSkins.push(key); state.selectedSkin = key;
+                document.getElementById('ui-coins').innerText = state.coins;
+                saveProgress();
+                playTone(1000, 'sine', 0.2); openShop();
+            } else playTone(150, 'sawtooth', 0.2);
+        };
+        grid.appendChild(card);
+    }
+}
+function closeShop() { document.getElementById('shop-modal').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); }
+
+document.getElementById('interact-btn').addEventListener('click', () => {
+    if (state.running && !state.puzzleActive) {
+        for (let task of state.house.tasks) {
+            if (!task.done && Math.hypot(state.player.x - task.x, state.player.z - task.z) < 3) { openPuzzle(task); break; }
+        }
+    }
+});
+
+// --- INIT SAVE ON LOAD ---
+loadProgress();
+</script>
+</body>
+</html>
